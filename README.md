@@ -1,101 +1,27 @@
-# MS COCO Image Captioning
+# MS-COCO Image Captioning (CNN + GRU)
 
-This repository contains a Kaggle notebook for loading and working with the MS COCO 2014 image-caption dataset.
+An image-captioning model that describes a photo in one sentence. A pretrained **ResNet50** extracts image features and a **GRU** decoder writes the caption word by word. Built with TensorFlow/Keras as a two-person course project.
 
-## Overview
+📓 **Full notebook (code + outputs):** [Kaggle: amlProject](https://www.kaggle.com/code/hooka77/amlproject)
 
-The current notebook:
-
-- Loads training annotations from `captions_train2014.json`
-- Defines paths for the training images and generated features
-- Creates a feature-output directory
-- Prints the top-level keys found in the COCO annotation JSON
-
-The recorded annotation keys are:
-
-```text
-dict_keys(['info', 'images', 'licenses', 'annotations'])
-```
+## Pipeline
+1. **Data:** 20,000 images from MS-COCO train2014, with 5 human captions each (100,050 image–caption pairs)
+2. **Preprocessing:** lower-casing and punctuation removal, `<start>`/`<end>` tokens, a 13,347-word vocabulary, padding to 50 tokens
+3. **Features:** ResNet50 (ImageNet weights, classifier removed) turns each image into a 2048-d vector, extracted once and cached to disk
+4. **Model (12M parameters):**
+   - Encoder: Dense(256) + BatchNorm projecting the image vector
+   - Decoder: Embedding(256) → GRU(512) → Dropout(0.4) → Dense(vocab); the image embedding is fed as the first time step
+5. **Training:** masked cross-entropy (padding ignored), Adam (lr 1e-3, gradient clipping), early stopping, LR-on-plateau, 20 epochs on a Kaggle T4 GPU
 
 ## Results
+- Validation loss fell from **3.06 to 1.72** over 20 epochs (−44%) without overfitting
+- Corpus BLEU on 500 images with greedy decoding: BLEU-1 0.093, BLEU-4 0.021
 
-The training run produced a training/validation loss curve over 10 epochs. The lowest recorded validation loss was **2.0831**, at **epoch 10**.
+## Known issue and next steps
+The BLEU scores are low because of the **inference code**, not training: the greedy decoder feeds only the most recent word at each step, so the GRU never sees the caption generated so far, and the reference captions still contain `<start>`/`<end>` tokens during scoring. Planned fixes:
+- Decode with the full prefix (or carry the GRU state between steps)
+- Strip special tokens before scoring
+- Add beam search and re-evaluate
 
-![Training versus validation loss](assets/training_curves.png)
-
-## Caption Examples
-
-The following examples compare beam-search-generated captions with human-reference captions.
-
-### Example 1
-
-![Beam-search and human-reference captions for a computer workstation](assets/caption_example_2.png)
-
-### Example 2
-
-![Beam-search and human-reference captions for horses in a field](assets/caption_example_3.png)
-
-### Example 3
-
-![Beam-search and human-reference captions for a kitchen](assets/caption_example_4.png)
-
-### Example 4
-
-![Beam-search and human-reference captions for people playing a video game](assets/caption_example_5.png)
-
-### Example 5
-
-![Beam-search and human-reference captions for a slice of cake](assets/caption_example_6.png)
-
-### Example 6
-
-![Beam-search and human-reference captions for surfers in the ocean](assets/caption_example_7.png)
-
-## Dataset
-
-The notebook uses the following Kaggle dataset paths:
-
-- Dataset: `/kaggle/input/datasets/hariwh0/ms-coco-dataset`
-- Training images: `/kaggle/input/datasets/hariwh0/ms-coco-dataset/train2014/train2014`
-- Training captions: `/kaggle/input/datasets/hariwh0/ms-coco-dataset/captions/annotations/captions_train2014.json`
-- Generated features: `/kaggle/working/features`
-
-## Notebook
-
-The repository notebook is `file_RNN_CNN.ipynb`.
-
-It imports:
-
-- `os`
-- `json`
-- `random`
-- `numpy`
-- `tqdm`
-
-For the loss curve, the notebook uses Matplotlib and calculates the epochs from the recorded training history.
-
-## Running the Notebook
-
-1. Open `file_RNN_CNN.ipynb` in Kaggle.
-2. Add the `hariwh0/ms-coco-dataset` dataset.
-3. Run the notebook with the configured dataset paths.
-
-The existing notebook requires access to `captions_train2014.json` at the Kaggle path shown above.
-
-## Repository Structure
-
-```text
-MS-COCO-Image-Captioning/
-|-- assets/
-|   |-- caption_example_2.png
-|   |-- caption_example_3.png
-|   |-- caption_example_4.png
-|   |-- caption_example_5.png
-|   |-- caption_example_6.png
-|   |-- caption_example_7.png
-|   `-- training_curves.png
-|-- file_RNN_CNN.ipynb
-|-- README.md
-|-- requirements.txt
-`-- .gitignore
-```
+## Stack
+Python · TensorFlow / Keras · NumPy · NLTK · Matplotlib · Kaggle (T4 GPU)
